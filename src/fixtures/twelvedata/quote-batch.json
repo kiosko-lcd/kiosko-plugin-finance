@@ -1,0 +1,5 @@
+{
+ "AAPL": {"symbol": "AAPL", "name": "Apple Inc", "exchange": "NASDAQ", "mic_code": "XNGS", "currency": "USD", "datetime": "2026-12-02", "timestamp": 1796241600, "open": "229.10000", "high": "232.40000", "low": "228.75000", "close": "231.54000", "volume": "41234500", "previous_close": "228.98000", "change": "2.56000", "percent_change": "1.11800", "average_volume": "52000000", "is_market_open": false},
+ "SPX": {"symbol": "SPX", "name": "S&P 500", "exchange": "NYSE", "mic_code": "XNYS", "currency": "USD", "datetime": "2026-12-02", "timestamp": 1796241600, "open": "6370.12000", "high": "6420.55000", "low": "6361.04000", "close": "6412.38000", "volume": "0", "previous_close": "6358.90000", "change": "53.48000", "percent_change": "0.84100", "is_market_open": false, "type": "Index"},
+ "NOPE": {"code": 404, "message": "**symbol** not found: NOPE. Please specify it correctly according to API Documentation.", "status": "error"}
+}

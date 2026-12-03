@@ -1,0 +1,16 @@
+kiosko-plugin-finance
+Copyright (c) Loksly. MIT licence (see LICENSE).
+
+It asks the European Central Bank's reference rates through Frankfurter
+(https://frankfurter.dev), CoinGecko's public API (https://www.coingecko.com)
+and, when the user picks one and gives their own key where needed, Twelve
+Data (https://twelvedata.com), Finnhub (https://finnhub.io) or Yahoo Finance's
+chart API, over HTTPS; it contains no code of theirs. The data they answer is
+theirs, under their terms.
+
+The test fixtures in src/fixtures/frankfurter, src/fixtures/coingecko and
+src/fixtures/yahoo are answers of those services, recorded on 2 December 2026
+with scripts/capture-fixtures.ts. The ones in src/fixtures/twelvedata and
+src/fixtures/finnhub are written by hand in the shape of their documentation's
+examples, with invented figures. The figures of the sample data (src/demo.ts)
+and of the pictures in docs/ are invented.
