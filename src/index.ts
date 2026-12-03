@@ -44,7 +44,7 @@ export default definePlugin({
   platforms: ['linux', 'darwin', 'win32'],
   languages: LANGUAGES,
   permissions: { network: ['api.frankfurter.dev', 'api.coingecko.com', 'api.twelvedata.com', 'finnhub.io', 'query1.finance.yahoo.com'] },
-  resources: { memoryMb: 25, cpu: 'low' },
+  resources: { memoryMb: 80, cpu: 'low' },
   widgets: [quote, list, ticker, status, portfolio],
   sources: [markets],
   templates: [

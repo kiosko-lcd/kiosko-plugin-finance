@@ -1,6 +1,6 @@
 {
   "name": "kiosko-plugin-finance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stocks, indices, currencies and coins on your panel: one big with the day's curve, a list, a ticker for long bars, which exchanges are open, and your portfolio's value kept only on this machine. Currencies from the ECB and coins from CoinGecko with no key; stocks and indices from Twelve Data or Finnhub with a free key, or Yahoo. Rises in green or in red, as is the custom where you are.",
   "type": "module",
   "license": "MIT",
