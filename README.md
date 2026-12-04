@@ -124,7 +124,7 @@ Your watchlist (up to 40 lines), and who answers for each line: currencies from 
 | `stocks` | `none`, `twelvedata`, `finnhub` or `yahoo` | `none` |
 | `twelveDataKey`, `finnhubKey` | Your free keys | secret |
 | `coinsIn` | The currency coins are priced in; `auto`: your language's | `auto` |
-| `risesIn` | `auto` (red in Chinese, Japanese and Korean, green elsewhere), `green` or `red` | `auto` |
+| `risesIn` | `auto` (as in Kiosko's *Settings → Rises in*; before Kiosko 0.2.24, red in Chinese, Japanese and Korean, green elsewhere), `green` or `red` | `auto` |
 
 | Provider | For | How often | Late? |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Every quote says when it is from, and one whose price was already more than 3 mi
 
 ## Colours
 
-Rises and falls have colours of their own, apart from Kiosko's status colours: in China, Taiwan, Japan and Korea a rise is red and a fall green, the other way round from most of the world, while red still means danger for an error or an alert everywhere. So the plugin never paints a change with `ok` or `alert`: it has a green and a red of its own, matched to the theme's lightness, picks which is a rise by `risesIn`, and always draws an arrow beside the number (for anyone who doesn't tell red from green, and for one-ink themes, where both are the ink). Amber and red frames still mean *a threshold of yours was crossed*.
+Rises and falls have colours of their own, apart from Kiosko's status colours: in China, Taiwan, Japan and Korea a rise is red and a fall green, the other way round from most of the world, while red still means danger for an error or an alert everywhere. So the plugin never paints a change with `ok` or `alert`. On Kiosko 0.2.24 and later it paints with the theme's own rise and fall colours, already the right way round for Kiosko's *Rises in* setting (`risesIn` here overrides it for this source); before, it has a green and a red of its own, matched to the theme's lightness, and picks which is a rise by `risesIn`. It always draws an arrow beside the number (for anyone who doesn't tell red from green, and for one-ink themes, where both are the ink). Amber and red frames still mean *a threshold of yours was crossed*.
 
 ## Tried for real, and what wasn't
 

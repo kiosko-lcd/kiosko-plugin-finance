@@ -91,7 +91,7 @@ export const marketsOptions = t.object({
     default: 'auto',
     label: L('Rises in', 'Las subidas, en', 'Anstiege in', '上涨颜色', '上漲顏色'),
     labels: {
-      auto: L('By your language (red in Chinese, Japanese and Korean)', 'Según tu idioma (rojo en chino, japonés y coreano)', 'Nach deiner Sprache (rot auf Chinesisch, Japanisch und Koreanisch)', '按你的语言（中文、日文、韩文为红色）', '依你的語言（中文、日文、韓文為紅色）'),
+      auto: L('As in Kiosko’s settings (by language before Kiosko 0.2.24)', 'Como en los ajustes de Kiosko (por idioma antes de Kiosko 0.2.24)', 'Wie in Kioskos Einstellungen (vor Kiosko 0.2.24 nach Sprache)', '与 Kiosko 设置相同（Kiosko 0.2.24 之前按语言）', '與 Kiosko 設定相同（Kiosko 0.2.24 之前依語言）'),
       green: L('Green, falls in red', 'Verde, las bajadas en rojo', 'Grün, Rückgänge in Rot', '绿色（下跌为红色）', '綠色（下跌為紅色）'),
       red: L('Red, falls in green', 'Rojo, las bajadas en verde', 'Rot, Rückgänge in Grün', '红色（下跌为绿色）', '紅色（下跌為綠色）'),
     },

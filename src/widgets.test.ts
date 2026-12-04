@@ -75,18 +75,44 @@ test('the quote shows its whole price, its change and where it comes from', () =
   assert.ok(small.texts.some((t) => /59\.208|59 208|59208/.test(t.replace(/\s/g, ' '))), small.texts.join(' | '));
 });
 
-test('rises in green, or in red where that is the custom (or the user says)', () => {
+/** A theme as Kiosko before 0.2.24 hands it: no rise and fall colours of its own. */
+function older(id: string) {
+  const t = themeById(id);
+  const { up: _up, down: _down, ...colors } = t.colors as typeof t.colors & { up?: string; down?: string };
+  return { ...t, colors } as typeof t;
+}
+
+test('rises in green, or in red where that is the custom (or the user says), on Kiosko before 0.2.24', () => {
   assert.deepEqual(['en', 'es', 'zh-Hans', 'zh-Hant', 'ja', 'ko-KR'].map((l) => risesInFor('auto', l)), ['green', 'green', 'red', 'red', 'red', 'red']);
   assert.equal(risesInFor('green', 'zh-Hans'), 'green');
-  const midnight = themeById('midnight');
+  const midnight = older('midnight');
   const en = trendColors(midnight, 'auto', 'en');
   const zh = trendColors(midnight, 'auto', 'zh-Hant');
   assert.deepEqual([zh.up, zh.down], [en.down, en.up]);
   // Never the theme's status colours, which mean the same everywhere.
   assert.ok(![midnight.colors.ok, midnight.colors.alert].includes(en.up));
   // A one-ink theme: the arrows say it.
-  const ink = trendColors(themeById('ink'), 'auto', 'en');
+  const ink = trendColors(older('ink'), 'auto', 'en');
   assert.equal(ink.up, ink.down);
+});
+
+test('rises and falls: the theme\'s own on Kiosko 0.2.24 and later, unless the widget says otherwise', () => {
+  const midnight = themeById('midnight');
+  // As Kiosko hands it to a widget where rises are green, and where they are red (swapped).
+  const west = { ...midnight, colors: { ...midnight.colors, up: '#2FB872', down: '#E5484D' } };
+  const east = { ...midnight, colors: { ...midnight.colors, up: '#E5484D', down: '#2FB872' } };
+  assert.deepEqual(trendColors(west, 'auto', 'en'), { up: '#2FB872', down: '#E5484D', flat: midnight.colors.inkDim });
+  // `auto` follows Kiosko's setting, whatever the widget's language.
+  assert.deepEqual([trendColors(east, 'auto', 'en').up, trendColors(west, 'auto', 'zh-Hant').up], ['#E5484D', '#2FB872']);
+  // The widget's own choice wins, picked by hue.
+  for (const t of [west, east]) {
+    assert.deepEqual([trendColors(t, 'green', 'zh-Hans').up, trendColors(t, 'green', 'zh-Hans').down], ['#2FB872', '#E5484D']);
+    assert.deepEqual([trendColors(t, 'red', 'en').up, trendColors(t, 'red', 'en').down], ['#E5484D', '#2FB872']);
+  }
+  // A one-ink theme from Kiosko: the ink both ways.
+  const ink = themeById('ink');
+  const oneInk = { ...ink, colors: { ...ink.colors, up: ink.colors.ink, down: ink.colors.ink } };
+  assert.equal(trendColors(oneInk, 'red', 'en').up, ink.colors.ink);
 });
 
 test('thresholds: a price level crossed or a red day’s move keeps the tile; amber alone doesn’t', () => {

@@ -9,7 +9,7 @@
     "zh-Hans": "行情",
     "zh-Hant": "行情"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": {
     "en": "Stocks, indices, currencies and coins on your panel: one big with the day’s curve, a list, a ticker for long bars, which exchanges are open, and your portfolio’s value kept only on this machine. Currencies from the ECB and coins from CoinGecko with no key; stocks and indices from Twelve Data or Finnhub with a free key, or Yahoo. Rises in green or in red, as is the custom where you are.",
     "es": "Acciones, índices, divisas y cripto en tu panel: una en grande con la curva del día, una lista, una cinta para los paneles alargados, qué bolsas están abiertas y lo que vale tu cartera, que solo se guarda en este equipo. Divisas del BCE y cripto de CoinGecko sin clave; acciones e índices de Twelve Data o Finnhub con clave gratuita, o de Yahoo. Las subidas en verde o en rojo, según la costumbre de donde estés.",
@@ -1324,11 +1324,11 @@
               },
               "labels": {
                 "auto": {
-                  "en": "By your language (red in Chinese, Japanese and Korean)",
-                  "es": "Según tu idioma (rojo en chino, japonés y coreano)",
-                  "de": "Nach deiner Sprache (rot auf Chinesisch, Japanisch und Koreanisch)",
-                  "zh-Hans": "按你的语言（中文、日文、韩文为红色）",
-                  "zh-Hant": "依你的語言（中文、日文、韓文為紅色）"
+                  "en": "As in Kiosko’s settings (by language before Kiosko 0.2.24)",
+                  "es": "Como en los ajustes de Kiosko (por idioma antes de Kiosko 0.2.24)",
+                  "de": "Wie in Kioskos Einstellungen (vor Kiosko 0.2.24 nach Sprache)",
+                  "zh-Hans": "与 Kiosko 设置相同（Kiosko 0.2.24 之前按语言）",
+                  "zh-Hant": "與 Kiosko 設定相同（Kiosko 0.2.24 之前依語言）"
                 },
                 "green": {
                   "en": "Green, falls in red",
@@ -1385,7 +1385,7 @@
     "docs": "https://github.com/kiosko-lcd/kiosko-plugin-finance#readme"
   },
   "resources": {
-    "memoryMb": 25,
+    "memoryMb": 80,
     "cpu": "low"
   }
 }
