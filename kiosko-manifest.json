@@ -9,7 +9,7 @@
     "zh-Hans": "行情",
     "zh-Hant": "行情"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": {
     "en": "Stocks, indices, currencies and coins on your panel: one big with the day’s curve, a list, a ticker for long bars, which exchanges are open, and your portfolio’s value kept only on this machine. Currencies from the ECB and coins from CoinGecko with no key; stocks and indices from Twelve Data or Finnhub with a free key, or Yahoo. Rises in green or in red, as is the custom where you are.",
     "es": "Acciones, índices, divisas y cripto en tu panel: una en grande con la curva del día, una lista, una cinta para los paneles alargados, qué bolsas están abiertas y lo que vale tu cartera, que solo se guarda en este equipo. Divisas del BCE y cripto de CoinGecko sin clave; acciones e índices de Twelve Data o Finnhub con clave gratuita, o de Yahoo. Las subidas en verde o en rojo, según la costumbre de donde estés.",
