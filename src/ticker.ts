@@ -2,12 +2,13 @@
  * `finance/ticker`: the watchlist as a strip for the long bar panels: name,
  * price and the day's change, one after another, as many as fit; when they
  * don't all fit, they take turns a page at a time, every screen on the same
- * page at the same time (the page comes from the clock).
+ * page at the same time (the page comes from the clock). A tile taller than a
+ * strip gets a table of them instead, as big as the tile lets it.
  */
 import { defineWidget, matchFilter, t, type Graphics } from '@kiosko/sdk';
 import { colorOf, trendColors } from './colors.ts';
 import { demoData } from './demo.ts';
-import { arrow, clamp, clipped, lineOf, marketsOf, message, needsYou, problemText, resting, signalOf, T, widthOf, type Ctx } from './draw.ts';
+import { arrow, clamp, clipped, lineOf, marketsOf, message, MIN_PX, needsYou, problemText, resting, signalOf, T, truncName, widthOf, type Ctx } from './draw.ts';
 import * as fmt from './format.ts';
 import { L } from './i18n.ts';
 import { SOURCE } from './source.ts';
@@ -72,6 +73,97 @@ export function pagesOf(widths: number[], maxW: number, gap: number): number[][]
   return pages;
 }
 
+/** Taller than this it is a tile, not a strip. */
+const STRIP_H = 110;
+/** The smallest text of the table, before it goes by pages. */
+const TABLE_MIN = 14;
+
+interface Entry {
+  q: Quote;
+  name: string;
+  price: string;
+  pct: string;
+  /** Widths at size 1: the name, the price, and the arrow with the change. */
+  nameW: number;
+  priceW: number;
+  pctW: number;
+}
+
+/** How the table is set: its columns, whether the figures go under the name, and the text's size. */
+export interface Grid {
+  cols: number;
+  stacked: boolean;
+  size: number;
+}
+
+/** The columns and the form (figures beside the name or under it) that let the text be biggest. */
+export function gridOf(widths: { nameW: number; priceW: number; pctW: number }[], w: number, h: number): Grid {
+  const widest = (f: (e: (typeof widths)[number]) => number) => Math.max(...widths.map(f));
+  const [name, price, pct] = [widest((e) => e.nameW), widest((e) => e.priceW), widest((e) => e.pctW)];
+  let best: Grid = { cols: 1, stacked: false, size: 0 };
+  for (let cols = 1; cols <= widths.length; cols++) {
+    const cw = w / cols;
+    const ch = h / Math.ceil(widths.length / cols);
+    // Between columns, twice the size; between the pieces of a row, 0.8 of it.
+    const between = cols > 1 ? 2 : 0;
+    const line = Math.min(ch * 0.52, cw / (name + price + pct + 1.6 + between), 72);
+    const two = Math.min(ch * 0.32, cw / (Math.max(name, price + pct + 0.8) + between), 72);
+    if (line > best.size) best = { cols, stacked: false, size: line };
+    if (two > best.size * 1.1) best = { cols, stacked: true, size: two };
+  }
+  return { ...best, size: Math.floor(best.size) };
+}
+
+function paintTable(g: Graphics, ctx: Ctx, data: FinanceData, items: Quote[], pageMs: number): void {
+  const { box, kit, theme } = ctx;
+  const { sans, sansBold } = theme.fonts;
+  const em = (text: string, family: string) => widthOf(ctx, g, text, { size: 100, family }) / 100;
+  const entries = items.map((q): Entry => {
+    const key = q.key.replace(/^\^/, '');
+    const name = em(q.name, sansBold) <= 8 || em(key, sansBold) >= em(q.name, sansBold) ? q.name : key;
+    const price = fmt.price(ctx.locale, q);
+    const pct = q.changePct === undefined ? '—' : fmt.pct(ctx.locale, q.changePct);
+    return { q, name, price, pct, nameW: Math.min(8, em(name, sansBold)), priceW: em(price, sans), pctW: em(pct, sansBold) + 1 };
+  });
+  const pad = clamp(Math.round(Math.min(box.w, box.h) * 0.05), 6, 32);
+  const w = box.w - 2 * pad;
+  const h = box.h - 2 * pad;
+  // All of them, or as many per page as still read well.
+  let per = entries.length;
+  const pageOf = (n: number) => entries.slice(n * per, (n + 1) * per);
+  while (per > 1 && gridOf(entries.slice(0, per), w, h).size < TABLE_MIN) per--;
+  const pages = Math.ceil(entries.length / per);
+  const page = pageOf(Math.floor(ctx.now / pageMs) % pages);
+  const grid = gridOf(page, w, h);
+  const size = Math.max(MIN_PX, grid.size);
+  const gap = grid.cols > 1 ? size * 2 : 0;
+  const cw = (w - gap * (grid.cols - 1)) / grid.cols;
+  const ch = h / Math.ceil(page.length / grid.cols);
+  const trend = trendColors(theme, data.risesIn, ctx.locale);
+  const pctCol = Math.max(...page.map((e) => e.pctW)) * size;
+  clipped(g, box, () => page.forEach((e, i) => {
+    const lines = Math.ceil(page.length / grid.cols);
+    const x = box.x + pad + Math.floor(i / lines) * (cw + gap);
+    const top = box.y + pad + (i % lines) * ch;
+    const color = colorOf(trend, e.q.change);
+    const signal = signalOf(e.q, lineOf(data, e.q.key));
+    const block = size * (grid.stacked ? 2.4 : 1.2);
+    if (signal) {
+      g.fillStyle = signal.level === 'alert' ? theme.colors.alert : theme.colors.warn;
+      g.fillRect(x - pad * 0.7, top + (ch - block) / 2, Math.max(3, size * 0.12), block);
+    }
+    const first = top + ch / 2 + size * (grid.stacked ? -0.24 : 0.36);
+    const base = grid.stacked ? first + size * 1.25 : first;
+    const nameFont = { size, family: sansBold };
+    const nameMax = grid.stacked ? cw : cw - pctCol - (e.priceW + 1.2) * size;
+    kit.drawTracked(g, truncName(ctx, g, e.name, nameMax, nameFont), x, first, { ...nameFont, color: theme.colors.inkDim });
+    const plain = { size, family: sans, color: resting(e.q) ? theme.colors.inkDim : theme.colors.ink };
+    if (e.priceW + e.pctW + 0.5 <= cw / size) kit.drawTracked(g, e.price, grid.stacked ? x : x + cw - pctCol - size * 0.8, base, { ...plain, ...(grid.stacked ? {} : { align: 'right' as const }) });
+    const pw = kit.drawTracked(g, e.pct, x + cw, base, { size, family: sansBold, color, align: 'right' });
+    arrow(g, x + cw - pw - size * 0.55, base - size * 0.34, size * 0.68, e.q.change, color);
+  }));
+}
+
 export const ticker = defineWidget<typeof tickerOptions, undefined>({
   id: 'ticker',
   name: L('Ticker', 'Cinta', 'Laufband', '行情带', '行情帶'),
@@ -102,6 +194,7 @@ export const ticker = defineWidget<typeof tickerOptions, undefined>({
       const problem = data.problems[0];
       return message(g, c, problem ? problemText(c, problem) : c.t(T.waiting), problem ? theme.colors.warn : undefined);
     }
+    if (box.h > STRIP_H) return paintTable(g, c, data, items, Math.max(3000, o.pageMs || 8000));
     // As tall as the strip allows, and small enough for every quote to fit alone in its shortest form.
     let size = clamp(Math.round(box.h * 0.46), 11, 40);
     const shortest = (n: number) => Math.max(...items.map((q) => widthOf(c, g, q.key.replace(/^\^/, ''), { size: n, family: theme.fonts.sansBold }) + n * 1.3 + 4 + widthOf(c, g, q.changePct === undefined ? '—' : fmt.pct(ctx.locale, q.changePct), { size: n, family: theme.fonts.sansBold })));
