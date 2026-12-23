@@ -78,6 +78,8 @@ function paintLine(g: Graphics, ctx: Ctx, q: Quote, data: FinanceData, o: { show
     g.fillStyle = signal.level === 'alert' ? c.alert : c.warn;
     g.fillRect(box.x, box.y, 3, box.h);
   }
+  // A short tile rather than a strip: the price over the change.
+  if (!price && box.h >= 36) return paintTwoLines(g, ctx, q, pctText, color);
   kit.drawTracked(g, pctText, right, base, { ...bold, color, align: 'right' });
   arrow(g, right - pctW - 4 - aw / 2, base - size * 0.34, aw * 0.85, q.change, color);
   let x = right - pctW - aw - 4 - size * 0.5;
@@ -89,6 +91,23 @@ function paintLine(g: Graphics, ctx: Ctx, q: Quote, data: FinanceData, o: { show
   if (name && nameW <= nameMax) kit.drawTracked(g, name, box.x + pad, base, nameFont);
   const curveX = box.x + pad + nameW + size * 0.8;
   if (o.showCurve && q.curve && q.curve.length > 1 && x - curveX >= 40) drawCurve(g, { x: curveX, y: box.y + box.h * 0.18, w: x - curveX, h: box.h * 0.64 }, q.curve, color, theme, undefined, resting(q));
+}
+
+/** The smallest tile: the price, and the change under it. */
+function paintTwoLines(g: Graphics, ctx: Ctx, q: Quote, pctText: string, color: string): void {
+  const { box, theme, kit } = ctx;
+  const family = theme.fonts.sansBold;
+  const x = box.x + 7;
+  const w = box.w - 14;
+  let price = fmt.price(ctx.locale, q);
+  let size = fitText(ctx, g, price, w, { size: Math.round(box.h * 0.46), family });
+  if (widthOf(ctx, g, price, { size, family }) > w) price = fmt.priceShort(ctx.locale, q);
+  size = fitText(ctx, g, price, w, { size, family });
+  kit.drawTracked(g, price, x, box.y + box.h * 0.44, { size, family, color: resting(q) ? theme.colors.inkDim : theme.colors.ink });
+  const small = Math.max(MIN_PX, Math.round(size * 0.75));
+  const base = box.y + box.h * 0.9;
+  arrow(g, x + small * 0.4, base - small * 0.34, small * 0.7, q.change, color);
+  kit.drawTracked(g, pctText, x + small * 0.8 + 4, base, { size: small, family, color });
 }
 
 export function paintQuote(g: Graphics, ctx: Ctx, q: Quote, data: FinanceData, o: { showCurve: boolean }): void {

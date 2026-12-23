@@ -62,6 +62,23 @@ const idsOf = (o: Opts, locale: string) => {
   return chosen.length ? chosen : defaultExchanges(locale);
 };
 
+/** What an exchange's row says: its name, and the phase and what comes next. */
+function rowWords(ctx: Ctx, ex: Exchange, s: MarketState): { name: string; pieces: Piece[] } {
+  const next = nextText(ctx, s);
+  return { name: `${ex.short}${ex.holidaysKnown ? '' : '*'}`, pieces: [{ long: ctx.t(s.holiday ? PHASE.holiday : PHASE[s.phase]) }, ...(next ? [next] : [])] };
+}
+
+/** The largest size, up to `max`, at which every row says all it has to, its city included; never under what a small tile gets. */
+function rowsSize(g: Graphics, ctx: Ctx, rows: { ex: Exchange; s: MarketState }[], w: number, max: number): number {
+  const { sans, sansBold } = ctx.theme.fonts;
+  const widest = Math.max(...rows.map(({ ex, s }) => {
+    const { name, pieces } = rowWords(ctx, ex, s);
+    // The dot, its gap, and the ones before the city and the words: 2.8 times the size.
+    return widthOf(ctx, g, name, { size: 100, family: sansBold }) / 100 + widthOf(ctx, g, pieces.map((p) => p.long).join(' · '), { size: 100, family: sans }) / 100 + widthOf(ctx, g, ctx.t(ex.city), { size: 100, family: sans }) / 100 + 2.8;
+  }));
+  return Math.round(clamp((w * 0.98) / widest, Math.min(max, 20), max));
+}
+
 function paintRow(g: Graphics, ctx: Ctx, ex: Exchange, s: MarketState, row: Box, size: number): void {
   const { kit, theme } = ctx;
   const c = theme.colors;
@@ -76,10 +93,7 @@ function paintRow(g: Graphics, ctx: Ctx, ex: Exchange, s: MarketState, row: Box,
   const x = row.x + r * 2 + Math.round(size * 0.5);
   // Right: the phase and what comes next, whole pieces only.
   const font = { size, family: fam.sans };
-  const pieces: Piece[] = [{ long: ctx.t(s.holiday ? PHASE.holiday : PHASE[s.phase]) }];
-  const next = nextText(ctx, s);
-  if (next) pieces.push(next);
-  const name = `${ex.short}${ex.holidaysKnown ? '' : '*'}`;
+  const { name, pieces } = rowWords(ctx, ex, s);
   const nameW = widthOf(ctx, g, name, { size, family: fam.sansBold });
   const rightText = fitPieces(g, ctx, pieces, row.x + row.w - x - nameW - size, font);
   const rw = rightText ? widthOf(ctx, g, rightText, font) : 0;
@@ -111,12 +125,13 @@ export const status = defineWidget<typeof statusOptions, undefined>({
     const ids = idsOf(o, ctx.locale);
     const exchanges = ids.map((id) => exchangeById(id)!);
     const unknown = exchanges.some((e) => !e.holidaysKnown);
-    const noteSize = MIN_PX;
+    const noteSize = clamp(Math.round(Math.min(ctx.box.w, ctx.box.h) * 0.03), MIN_PX, 20);
     const noteH = unknown ? lineHeight(ctx.locale, noteSize) : 0;
     const box = { ...ctx.box, h: ctx.box.h - noteH };
-    const plan = listLayout(box, exchanges.length, o, { sizes: { 'one-line': { min: 20, max: 46 } } });
-    const size = clamp(plan.textSize, MIN_PX, 26);
-    plan.rows.forEach((row, i) => paintRow(g, c, exchanges[i]!, marketState(exchanges[i]!, ctx.now), row, size));
+    const plan = listLayout(box, exchanges.length, o, { sizes: { 'one-line': { min: 20, max: box.w > box.h * 3 ? 76 : 46 } } });
+    const shown = plan.rows.map((_, i) => ({ ex: exchanges[i]!, s: marketState(exchanges[i]!, ctx.now) }));
+    const size = rowsSize(g, c, shown, box.w, Math.max(MIN_PX, plan.textSize));
+    plan.rows.forEach((row, i) => paintRow(g, c, shown[i]!.ex, shown[i]!.s, row, size));
     drawMore(g, ctx, plan, {});
     if (unknown && ctx.box.h - (plan.rows.length ? plan.rows[plan.rows.length - 1]!.y + plan.rowH - ctx.box.y : 0) >= noteH) {
       const font = { size: noteSize, family: ctx.theme.fonts.sans };

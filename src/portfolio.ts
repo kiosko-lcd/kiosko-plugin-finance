@@ -145,18 +145,24 @@ function paint(g: Graphics, ctx: Ctx, data: FinanceData, o: Opts): void {
   const pad = clamp(Math.round(Math.min(box.w, box.h) * 0.07), 6, 18);
   const inner: Box = { x: box.x + pad, y: box.y + pad, w: box.w - 2 * pad, h: box.h - 2 * pad };
 
+  // A long bar: the figures on the left, the positions beside them.
+  const wide = inner.w > inner.h * 2.6 && inner.w >= 640;
+  const gap = wide ? Math.round(inner.w * 0.04) : 0;
+  const figW = wide ? Math.round((inner.w - gap) * 0.45) : inner.w;
+
   // The big figure: the total, or today's percentage when amounts are hidden.
   const big = o.showAmounts ? fmt.money(ctx.locale, book.total, book.currency) : book.dayPct !== undefined ? fmt.pct(ctx.locale, book.dayPct) : '—';
-  const bigMax = clamp(Math.round(inner.h * 0.3), 14, 96);
+  const bigMax = clamp(Math.round(inner.h * (wide ? 0.42 : 0.3)), 14, 160);
   let bigText = big;
-  let bigSize = fitText(ctx, g, bigText, inner.w, { size: bigMax, family: fam.sansBold });
-  if (o.showAmounts && widthOf(ctx, g, bigText, { size: bigSize, family: fam.sansBold }) > inner.w) {
+  let bigSize = fitText(ctx, g, bigText, figW, { size: bigMax, family: fam.sansBold });
+  if (o.showAmounts && widthOf(ctx, g, bigText, { size: bigSize, family: fam.sansBold }) > figW) {
     bigText = fmt.money(ctx.locale, book.total, book.currency, true);
-    bigSize = fitText(ctx, g, bigText, inner.w, { size: bigMax, family: fam.sansBold });
+    bigSize = fitText(ctx, g, bigText, figW, { size: bigMax, family: fam.sansBold });
   }
-  const lineSize = clamp(Math.round(bigSize * 0.36), MIN_PX, 28);
+  const lineSize = clamp(Math.round(Math.min(bigSize * 0.36, Math.max(28, figW / 22))), MIN_PX, 48);
   const lh = lineHeight(ctx.locale, lineSize);
-  let y = inner.y + bigSize * 0.95;
+  const figH = bigSize * 0.95 + lh * (book.gain !== undefined ? 2.3 : 1.3);
+  let y = inner.y + bigSize * 0.95 + (wide ? Math.max(0, (inner.h - figH) / 2) : 0);
   kit.drawTracked(g, bigText, inner.x, y, { size: bigSize, family: fam.sansBold, color: o.showAmounts ? c.ink : colorOf(trend, book.day) });
 
   // Today, and since bought: arrow, amount, percentage, whole pieces only.
@@ -170,39 +176,58 @@ function paint(g: Graphics, ctx: Ctx, data: FinanceData, o: Opts): void {
     if (pctValue !== undefined) pieces.push({ long: fmt.pct(ctx.locale, pctValue) });
     if (o.showAmounts) pieces.unshift({ long: fmt.moneyChange(ctx.locale, amount, book.currency) });
     pieces.push({ long: label });
-    const text = fitPieces(g, ctx, pieces, inner.w - aw - 6, { size: lineSize, family: fam.sansBold });
+    const text = fitPieces(g, ctx, pieces, figW - aw - 6, { size: lineSize, family: fam.sansBold });
     if (text) kit.drawTracked(g, text, inner.x + aw + 6, y, { size: lineSize, family: fam.sansBold, color });
   };
   line(book.day, book.dayPct, ctx.t(TODAY));
   if (book.gain !== undefined) line(book.gain, book.gainPct, ctx.t(SINCE));
 
   // The positions, biggest first, as many as fit: name, weight, today's change.
-  const rowSize = clamp(Math.round(lineSize * 0.85), MIN_PX, 22);
-  const rowLh = lineHeight(ctx.locale, rowSize);
-  const noteH = book.missing + book.unconverted ? rowLh : 0;
-  const top = y + rowLh * 0.6;
-  let rows = Math.max(0, Math.floor((inner.y + inner.h - top - noteH) / rowLh));
+  const side: Box = wide ? { x: inner.x + figW + gap, y: inner.y, w: inner.w - figW - gap, h: inner.h } : { ...inner, y: y + lineSize * 0.5, h: inner.y + inner.h - y - lineSize * 0.5 };
+  const noteH = book.missing + book.unconverted ? lineHeight(ctx.locale, MIN_PX) : 0;
+  const n = book.held.length;
+  const each = (side.h - noteH) / n;
+  // The largest size that shows them all in a line each; where height is to spare (a column), in two lines with
+  // the weight as a bar; and where they don't all fit, the size that goes with the figures.
+  const base = clamp(Math.round(lineSize * 0.85), MIN_PX, 22);
+  const one = Math.floor(Math.min(each / (lineHeight(ctx.locale, 100) / 100), side.w / 17));
+  const two = Math.floor(Math.min(each / 4.2, side.w / 12));
+  const tall = two > one;
+  const all = lineHeight(ctx.locale, 12) <= each;
+  const rowSize = clamp(tall ? two : all ? Math.max(12, one) : base, MIN_PX, 56);
+  const rowLh = tall ? Math.min(each, rowSize * 5.2) : all ? Math.max(lineHeight(ctx.locale, rowSize), wide ? each : Math.min(each, rowSize * 1.8)) : lineHeight(ctx.locale, rowSize);
+  let rows = all ? n : Math.max(0, Math.floor((side.h - noteH) / rowLh));
   // Positions that don't fit are counted, never left out in silence.
-  if (rows > 0 && rows < book.held.length) rows -= 1;
-  const hidden = book.held.length - Math.min(rows, book.held.length);
+  if (rows > 0 && rows < n) rows -= 1;
+  const hidden = n - Math.min(rows, n);
   const font = { size: rowSize, family: fam.sans };
+  const baseOf = (i: number) => side.y + i * rowLh + (tall ? rowSize * 1.1 : rowLh / 2 + rowSize * 0.36);
   book.held.slice(0, Math.max(0, rows)).forEach((h, i) => {
-    const by = top + (i + 1) * rowLh - rowLh * 0.25;
+    const by = baseOf(i);
     const color = colorOf(trend, h.q.change);
     const pctText = h.q.changePct === undefined ? '—' : fmt.pct(ctx.locale, h.q.changePct);
     const weight = book.total > 0 ? fmt.pct(ctx.locale, (h.value / book.total) * 100, 0).replace(/^\+/, '') : '';
     const pw = widthOf(ctx, g, pctText, font);
-    kit.drawTracked(g, pctText, inner.x + inner.w, by, { ...font, color, align: 'right' });
+    kit.drawTracked(g, pctText, side.x + side.w, by, { ...font, color, align: 'right' });
+    if (tall) {
+      const small = { size: Math.max(MIN_PX, Math.round(rowSize * 0.72)), family: fam.sans, color: c.inkDim };
+      if (weight) kit.drawTracked(g, weight, side.x + side.w, by + rowSize * 1.15, { ...small, align: 'right' });
+      if (o.showAmounts) kit.drawTracked(g, fmt.money(ctx.locale, h.value, book.currency), side.x, by + rowSize * 1.15, small);
+      const barH = Math.max(3, Math.round(rowSize * 0.22));
+      g.fillStyle = c.surfaceEdge;
+      g.fillRect(side.x, by + rowSize * 1.5, side.w, barH);
+      g.fillStyle = c.inkDim;
+      g.fillRect(side.x, by + rowSize * 1.5, side.w * (book.total > 0 ? h.value / book.total : 0), barH);
+    }
     const ww = weight ? widthOf(ctx, g, weight, font) : 0;
-    const roomForWeight = inner.w - pw - ww - rowSize * 5 > 0;
-    if (weight && roomForWeight) kit.drawTracked(g, weight, inner.x + inner.w - pw - rowSize, by, { ...font, color: c.inkDim, align: 'right' });
-    const nameW = inner.w - pw - rowSize - (roomForWeight ? ww + rowSize : 0);
-    kit.drawTracked(g, truncName(ctx, g, h.q.name, nameW, font), inner.x, by, { ...font, color: resting(h.q) ? c.inkDim : c.ink });
+    const roomForWeight = !tall && side.w - pw - ww - rowSize * 5 > 0;
+    if (weight && roomForWeight) kit.drawTracked(g, weight, side.x + side.w - pw - rowSize, by, { ...font, color: c.inkDim, align: 'right' });
+    const nameW = side.w - pw - rowSize - (roomForWeight ? ww + rowSize : 0);
+    kit.drawTracked(g, truncName(ctx, g, h.q.name, nameW, font), side.x, by, { ...font, color: resting(h.q) ? c.inkDim : c.ink });
   });
   if (hidden > 0 && rows > 0) {
     const more = ctx.plural(hidden, MORE);
-    const by = top + (rows + 1) * rowLh - rowLh * 0.25;
-    if (widthOf(ctx, g, more, font) <= inner.w) kit.drawTracked(g, more, inner.x, by, { ...font, color: c.inkFaint });
+    if (widthOf(ctx, g, more, font) <= side.w) kit.drawTracked(g, more, side.x, baseOf(rows), { ...font, color: c.inkFaint });
   }
   if (noteH) {
     const note = ctx.t(LEFT_OUT).replace('{n}', String(book.missing + book.unconverted));

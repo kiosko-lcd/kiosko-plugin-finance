@@ -10,7 +10,7 @@ import { bookOf, convert, currencyFor, portfolio } from './portfolio.ts';
 import { quote } from './quote.ts';
 import { SOURCE } from './source.ts';
 import { nextText, status } from './status.ts';
-import { pagesOf, ticker } from './ticker.ts';
+import { gridOf, pagesOf, ticker } from './ticker.ts';
 import type { FinanceData } from './types.ts';
 import * as kit from '@loksly/lcd-canvas-kit';
 import { createCanvas } from '@napi-rs/canvas';
@@ -33,6 +33,7 @@ const SIZES = [
   { w: 300, h: 520 },
   { w: 960, h: 40 },
   { w: 1880, h: 440 },
+  { w: 420, h: 1850 },
 ];
 const LOCALES = ['en', 'es', 'de', 'zh-Hans', 'zh-Hant'];
 /** A figure cut short: a digit right before the ellipsis, or the ellipsis right before a digit. */
@@ -160,7 +161,9 @@ test('the portfolio: converted through the euro, today’s move, the gain since 
   assert.ok(!hidden.texts.some((t) => /€|\$/.test(t)), hidden.texts.join(' | '));
   const shown = renderWidget(portfolio, { size: { w: 480, h: 260 }, locale: 'en', now: NOW, options: { positions: DEMO_POSITIONS, currency: 'EUR', showAmounts: true }, sources: data() });
   assert.ok(shown.texts.some((t) => t.startsWith('€32,')), shown.texts.join(' | '));
-  assert.ok(shown.texts.some((t) => /^\+\d more$/.test(t)), 'positions that don’t fit are counted');
+  assert.deepEqual(DEMO_POSITIONS.length, shown.texts.filter((t) => /^\d+%$/.test(t)).length, 'all four, each with its weight');
+  const short = renderWidget(portfolio, { size: { w: 480, h: 190 }, locale: 'en', now: NOW, options: { positions: DEMO_POSITIONS, currency: 'EUR', showAmounts: true }, sources: data() });
+  assert.ok(short.texts.some((t) => /^\+\d more$/.test(t)), 'positions that don’t fit are counted');
 });
 
 test('the ticker: pages that fit the strip, the same page everywhere at the same time', () => {
@@ -169,6 +172,24 @@ test('the ticker: pages that fit the strip, the same page everywhere at the same
   const at = (now: number) => renderWidget(ticker, { size: { w: 700, h: 48 }, locale: 'en', now, options: { symbols: [], pageMs: 8000 }, sources: data() }).texts.join(' ');
   assert.equal(at(NOW), at(NOW + 1000));
   assert.notEqual(at(NOW), at(NOW + 8000));
+});
+
+test('the ticker in a tile taller than a strip: a table of all of them, in the form that reads biggest', () => {
+  const widths = Array.from({ length: 6 }, () => ({ nameW: 5, priceW: 4, pctW: 4 }));
+  assert.deepEqual({ ...gridOf(widths, 1800, 400), size: 0 }, { cols: 2, stacked: false, size: 0 }, 'a bar: columns');
+  assert.equal(gridOf(widths, 400, 1800).stacked, true, 'a column: the figures under the name');
+  const all = demoData(NOW).quotes.map((q) => q.name);
+  for (const size of [{ w: 1880, h: 440 }, { w: 460, h: 460 }, { w: 300, h: 220 }, { w: 420, h: 1850 }]) {
+    const { texts } = renderWidget(ticker, { size, locale: 'en', now: NOW, options: { symbols: [], pageMs: 8000 }, sources: data() });
+    assert.deepEqual(all.filter((n) => !texts.includes(n)), [], `${size.w}x${size.h}: ${texts.join(' | ')}`);
+  }
+});
+
+test('the smallest tile shows the price too; a column, the price of every row', () => {
+  const small = renderWidget(quote, { size: { w: 150, h: 48 }, locale: 'en', now: NOW, options: { symbol: 'AAPL', showCurve: true }, sources: data() });
+  assert.deepEqual(small.texts, ['$231.54', '+1.12%']);
+  const column = renderWidget(list, { size: { w: 420, h: 1850 }, locale: 'en', now: NOW, options: { rows: 0, layout: 'auto', symbols: [], sort: 'watchlist', showCurve: true }, sources: data() });
+  assert.ok(column.texts.includes('$231.54') && column.texts.includes('6,412.38'), column.texts.join(' | '));
 });
 
 test('market status: until when, or when next, in the user’s own time', () => {

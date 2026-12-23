@@ -50,8 +50,10 @@ function paintRow(g: Graphics, ctx: Ctx, q: Quote, data: FinanceData, row: Box, 
   // The price: long, short, or left out whole.
   let priceText = fmt.price(ctx.locale, q);
   const minName = Math.min(row.w * 0.25, textSize * 4);
-  if (widthOf(ctx, g, priceText, font) + pctW + gap * 2 + minName > row.w) priceText = fmt.priceShort(ctx.locale, q);
-  if (widthOf(ctx, g, priceText, font) + pctW + gap * 2 + minName > row.w) priceText = '';
+  // On two lines the change is under the price, not beside it.
+  const beside = (layout === 'one-line' ? pctW + gap : 0) + gap + minName;
+  if (widthOf(ctx, g, priceText, font) + beside > row.w) priceText = fmt.priceShort(ctx.locale, q);
+  if (widthOf(ctx, g, priceText, font) + beside > row.w) priceText = '';
   const priceW = priceText ? widthOf(ctx, g, priceText, font) : 0;
 
   if (signal) {
@@ -99,6 +101,17 @@ function paintRow(g: Graphics, ctx: Ctx, q: Quote, data: FinanceData, row: Box, 
   if (sub) kit.drawTracked(g, truncName(ctx, g, sub, Math.max(0, left - lx - (showCurve ? row.w * 0.3 : 0)), dfont), lx, base2, { ...dfont, color: c.inkDim });
 }
 
+/** The largest size, up to `max`, at which every name fits whole with its figures (and curve); never under what a small tile gets. */
+function rowsSize(g: Graphics, ctx: Ctx, data: Quote[], w: number, layout: 'one-line' | 'detailed', max: number, showCurve: boolean): number {
+  const { sans, sansBold } = ctx.theme.fonts;
+  const em = (text: string, family: string) => widthOf(ctx, g, text, { size: 100, family }) / 100;
+  const widest = Math.max(...data.map((q) => {
+    const words = Math.min(9, em(q.name, layout === 'one-line' ? sans : sansBold)) + em(fmt.price(ctx.locale, q), sansBold);
+    return layout === 'one-line' ? words + em(q.changePct === undefined ? '—' : fmt.pct(ctx.locale, q.changePct), sansBold) + 2.6 : words + 0.8;
+  }));
+  return Math.round(clamp((w * (layout === 'one-line' && showCurve ? 0.78 : 0.97)) / widest, Math.min(max, 22), max));
+}
+
 export const list = defineWidget<typeof listOpts, undefined>({
   id: 'list',
   name: L('Quotes', 'Cotizaciones', 'Kurse', '行情列表', '行情列表'),
@@ -128,15 +141,24 @@ export const list = defineWidget<typeof listOpts, undefined>({
       if (problem) return message(g, c, problemText(c, problem), ctx.theme.colors.warn);
       return drawEmpty(g, ctx, ctx.t(T.waiting));
     }
-    const plan = listLayout(ctx.box, items.length, o, {
+    // A long bar: two columns of rows, unless a number of rows was asked for.
+    const { box } = ctx;
+    const cols = !o.rows && items.length > 3 && box.w >= 800 && box.w > box.h * 3 ? 2 : 1;
+    const gap = cols > 1 ? Math.round(box.w * 0.03) : 0;
+    const colW = (box.w - gap) / cols;
+    const plan = listLayout({ ...box, w: colW }, Math.ceil(items.length / cols), o, {
       sizes: { 'one-line': { min: 22, max: 48 }, detailed: { min: 42, max: 84 } },
       // Two lines only where each still reads big; a long bar reads better one line each.
       auto: (box, n) => (box.h / n >= 72 && box.w >= 260 && box.w < box.h * 3 ? 'detailed' : 'one-line'),
     });
-    const textSize = clamp(plan.textSize, 11, 30);
-    const detailSize = clamp(plan.detailSize, 11, 22);
-    plan.rows.forEach((row, i) => paintRow(g, c, items[i]!, data, row, plan.layout, textSize, detailSize, o.showCurve));
-    drawMore(g, ctx, plan, {});
+    const shown = items.slice(0, cols * plan.shown);
+    const textSize = Math.max(11, rowsSize(g, c, shown, colW, plan.layout, plan.textSize, o.showCurve));
+    const detailSize = clamp(plan.detailSize, 11, Math.max(16, Math.round(Math.min(textSize * 0.75, colW / 26))));
+    shown.forEach((q, i) => {
+      const row = plan.rows[i % plan.shown]!;
+      paintRow(g, c, q, data, { ...row, x: row.x + Math.floor(i / plan.shown) * (colW + gap) }, plan.layout, textSize, detailSize, o.showCurve);
+    });
+    drawMore(g, ctx, { ...plan, hidden: items.length - shown.length }, {});
   },
   urgent: ({ sources, options }) => {
     const data = marketsOf(sources);
