@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Registry, composeWidget, normalize } from '@kiosko/core';
-import { themeById } from '@kiosko/sdk';
+import { risesRed, themeById, withTrend } from '@kiosko/sdk';
 import core from '@kiosko/plugin-core';
 import { DEMO_POSITIONS, demoData } from '../src/demo.ts';
 import plugin from '../src/index.ts';
@@ -40,7 +40,7 @@ const shots: [string, string, number, number, Record<string, unknown>?, Record<s
 for (const [file, w, width, height, options, src, locale] of shots) {
   const def = plugin.widgets!.find((x) => x.id === w)!;
   const cfg = normalize({ locale: locale ?? 'en', theme: 'midnight', location: { latitude: 40.4168, longitude: -3.7038, name: 'Madrid' } });
-  const r = composeWidget({ cfg, registry, theme, type: `finance/${w}`, width, height, now, options, sources: src ?? sources, data: {}, ...(def.chrome === 'bare' ? {} : { title: typeof def.name === 'string' ? def.name : (def.name.en ?? '') }) });
+  const r = composeWidget({ cfg, registry, theme: withTrend(theme, risesRed('auto', cfg.locale)), type: `finance/${w}`, width, height, now, options, sources: src ?? sources, data: {}, ...(def.chrome === 'bare' ? {} : { title: typeof def.name === 'string' ? def.name : (def.name.en ?? '') }) });
   writeFileSync(new URL(file, out), r.canvas.toBuffer('image/png'));
   console.log(file);
 }
